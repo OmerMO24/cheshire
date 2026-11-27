@@ -1,0 +1,26 @@
+[package]
+name = "cheshire"
+version = "0.1.0"
+edition = "2024"
+description = "A bounded, wait-free single-producer / single-consumer queue, with benchmarks and reproducible experiments"
+exclude = ["experiments"]
+
+[lints.rust]
+# Compile-time switches used only by `experiments/` (see experiments/README.md).
+unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(spsc_experiments)',
+    'cfg(spsc_ablation, values("hdr", "unaligned_buf", "no_handle_align"))',
+] }
+
+[dev-dependencies]
+core_affinity = "0.8.3"
+rtrb = "0.4.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[[bench]]
+name = "spsc"
+harness = false

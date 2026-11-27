@@ -1,0 +1,25 @@
+[package]
+name = "experiments"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Experiments backing the performance claims in the top-level README"
+
+[[bin]]
+name = "lab"
+path = "src/main.rs"
+
+[dependencies]
+cheshire = { path = ".." }
+rtrb = "0.4.1"
+core_affinity = "0.8.3"
+mimalloc = { version = "0.1.52", optional = true }
+
+[features]
+# Use mimalloc as the global allocator (allocator-dependence experiment).
+mimalloc = ["dep:mimalloc"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

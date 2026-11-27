@@ -1,0 +1,4 @@
+# The lab uses one experiments-only accessor in the library.
+# (run.py sets RUSTFLAGS itself, which overrides this.)
+[build]
+rustflags = ["--cfg", "spsc_experiments"]

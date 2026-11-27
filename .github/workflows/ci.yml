@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        # x86-64 and aarch64 (Apple Silicon): two memory models, two
+        # false-sharing ranges.
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Not `--all-targets`: that would *run* the harness=false benchmark,
+      # which pins threads to specific CPUs and takes minutes.
+      - run: cargo test
+      - run: cargo test --release
+      # The benchmark and examples must still compile.
+      - run: cargo build --release --all-targets
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -W clippy::pedantic
+
+  experiments:
+    name: experiments (build + ablation correctness)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ablation: [hdr, unaligned_buf, no_handle_align]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Each ablated queue must still be a correct queue.
+      - run: cargo test --release --test queue --test batch
+        env:
+          RUSTFLAGS: -D warnings --cfg spsc_experiments --cfg spsc_ablation="${{ matrix.ablation }}"
+      - run: cargo build --release --manifest-path experiments/Cargo.toml --features mimalloc
+        env:
+          RUSTFLAGS: -D warnings --cfg spsc_experiments --cfg spsc_ablation="${{ matrix.ablation }}"
+
+  miri:
+    name: miri (UB + data-race detection)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - run: cargo miri test
+        env:
+          MIRIFLAGS: -Zmiri-strict-provenance
+      # Re-run the threaded tests across many scheduler seeds to explore
+      # more weak-memory interleavings.
+      - run: cargo miri test --test queue cross_thread
+        env:
+          MIRIFLAGS: -Zmiri-strict-provenance -Zmiri-many-seeds=0..16
+
+  tsan:
+    name: thread sanitizer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+      - run: cargo test --test queue -Zbuild-std --target x86_64-unknown-linux-gnu
+        env:
+          RUSTFLAGS: -Zsanitizer=thread

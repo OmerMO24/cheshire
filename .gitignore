@@ -1,0 +1,18 @@
+# Rust build output (root, experiments/, ablation builds)
+target/
+
+# Experiment output: reproducible with `python3 experiments/run.py`
+experiments/results/
+perf.data*
+*.data
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
